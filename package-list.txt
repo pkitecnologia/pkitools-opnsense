@@ -1,2 +1,1 @@
 jq
-py313-speedtest-cli
