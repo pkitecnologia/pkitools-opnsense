@@ -1,6 +1,6 @@
 #!/usr/local/bin/python3
 """
-wanspeed - Run speedtest and send results to Zabbix via zabbix_sender
+wanspeed - Run the Ookla speedtest and send results to Zabbix via zabbix_sender
 
 Usage:
   wanspeed <source_ip>
@@ -136,16 +136,12 @@ def run_speedtest_background(source_ip, zabbix_config, log_file):
         sys.exit(1)
 
     try:
-        # Run speedtest-cli
-        log_message(log_file, f"Executing: /usr/local/bin/speedtest-cli --secure --timeout 30 --json --source {source_ip}")
+        # Ookla Speedtest CLI (package ookla-speedtest, installed by the NetDefense software policy)
+        cmd = ['/usr/local/bin/speedtest', '--accept-license', '--accept-gdpr',
+               '-f', 'json', '-i', source_ip]
+        log_message(log_file, f"Executing: {' '.join(cmd)}")
 
-        result = subprocess.run(
-            ['/usr/local/bin/speedtest-cli', '--secure', '--timeout', '30',
-             '--json', '--source', source_ip],
-            capture_output=True,
-            text=True,
-            timeout=120
-        )
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
 
         log_message(log_file, f"Speedtest completed with returncode: {result.returncode}")
 
@@ -154,11 +150,11 @@ def run_speedtest_background(source_ip, zabbix_config, log_file):
             log_message(log_file, f"Speedtest failed - stderr: {result.stderr[:200]}")
             sys.exit(1)
 
-        # Parse JSON output
+        # Ookla reports bandwidth in bytes/s; the Zabbix items keep bits/s
         log_message(log_file, f"Parsing JSON output (length: {len(result.stdout)} bytes)")
-        data = json.loads(result.stdout)
-        download = data.get('download', 0)  # bits/s
-        upload = data.get('upload', 0)      # bits/s
+        data = json.loads(result.stdout.strip().splitlines()[-1])
+        download = data['download']['bandwidth'] * 8
+        upload = data['upload']['bandwidth'] * 8
 
         log_message(log_file, f"Speedtest results - Download: {download} bits/s, Upload: {upload} bits/s")
 
